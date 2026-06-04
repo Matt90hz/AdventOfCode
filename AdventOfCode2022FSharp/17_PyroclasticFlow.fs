@@ -17,23 +17,6 @@ type Dir =
     | Up
     | Dw
 
-let height (tower: Position Set) =
-    match tower with
-    | _ when Set.isEmpty tower -> 0
-    | _ -> tower |> Seq.map (fun { X = _; Y = y } -> y) |> Seq.max |> (+) 1
-
-//let crest (tower: Position Set) =
-//        ((try tower |> Seq.where (fun x -> x.X = 0) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 1) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 2) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 3) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 4) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 5) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0),
-//        (try tower |> Seq.where (fun x -> x.X = 6) |> Seq.map (fun x -> x.Y) |> Seq.max with | :? ArgumentException -> 0))
-//        |> fun (a,b,c,d,e,f,g) -> 
-//            let max = if tower |> Set.isEmpty then 0 else tower |> Seq.map (fun x -> x.Y) |> Seq.max
-//            a - max, b - max, c - max, d - max, e - max, f - max, g - max
-
 let (|Coordinates|) (rock: Rock) =
     match rock with
     | Vert -> [ { X = 2; Y = 3 }; { X = 2; Y = 2 }; { X = 2; Y = 1 }; { X = 2; Y = 0 } ]
@@ -73,7 +56,13 @@ let printTower (tower: Position Set) =
     if tower |> Set.isEmpty then
         ()
     else
-        let array = Array.init (height tower) (fun _ -> Array.create 7 '.')
+        let h =
+            if Set.isEmpty tower then
+                0
+            else
+                tower |> Seq.map (fun x -> x.Y) |> Seq.max
+
+        let array = Array.init h (fun _ -> Array.create 7 '.')
         tower |> Seq.iter (fun x -> array[x.Y][x.X] <- '#')
         array |> Seq.map (fun x -> new String(x)) |> Seq.rev |> Seq.iter (printfn "%s")
 
@@ -82,17 +71,11 @@ let rocksTowerHeight input = //3068 3206 //1514285714288 1602881844347
     let mutable memo = Map.empty
     let mutable jetIndex = 0
     let mutable rockIndex = 0
-    let crest = [|0;0;0;0;0;0;0|]
+    let mutable crest = [| 0; 0; 0; 0; 0; 0; 0 |]
 
-    let jetArray = 
-        input
-        |> Seq.map (fun x -> if x = '<' then Lx else Rx)
-        |> Seq.toArray
+    let jetArray = input |> Seq.map (fun x -> if x = '<' then Lx else Rx) |> Seq.toArray
 
-    let jets =
-        jetArray
-        |> cycle
-        |> next
+    let jets = jetArray |> cycle |> next
 
     let dropRock (tower: Position Set) (Coordinates rock: Rock) =
 
@@ -126,33 +109,43 @@ let rocksTowerHeight input = //3068 3206 //1514285714288 1602881844347
         rockIndex <- rockIndex + 1
 
         rock
-        |> List.map (shift Dir.Up (height tower + 3))
+        |> List.map (shift Dir.Up (Array.max crest + 3))
         |> fall
-        |> List.fold (fun t x -> crest[x.X] <- x.Y; Set.add x t) tower
+        |> fun fallen ->
+            fallen |> List.iter (fun x -> crest[x.X] <- max (x.Y + 1) crest[x.X])
+            fallen
+        |> List.fold (fun t x -> Set.add x t) tower
 
     [| Horiz; Cross; Leg; Vert; Cube |]
     |> cycle
     |> Seq.take 5000
     |> Seq.scan dropRock Set.empty
-    |> Seq.find (fun tower -> 
-            let height = crest |> Array.max
-            let mem = jetIndex % jetArray.Length, rockIndex % 5, crest |> Array.map (fun x -> x - height)
-            if memo |> Map.containsKey mem then
-                true
-            else
-                memo <- memo |> Map.add mem (height, int64 rockIndex)
-                false
-    )
-    |> fun tower ->
-        let currh = crest |> Array.max
-        let mem = jetIndex % jetArray.Length, rockIndex % 5, crest |> Array.map (fun x -> x - currh)
+    |> Seq.find (fun _ ->
+        let height = Array.max crest
+        let baseLine = Array.min crest
+
+        let mem =
+            jetIndex % jetArray.Length, rockIndex % 5, crest |> Array.map (fun x -> x - baseLine)
+
+        if memo |> Map.containsKey mem then
+            true
+        else
+            memo <- memo |> Map.add mem (height, int64 rockIndex)
+            false)
+    |> fun _ ->
+        let baseLine = Array.min crest
+
+        let mem =
+            jetIndex % jetArray.Length, rockIndex % 5, crest |> Array.map (fun x -> x - baseLine)
+
         let prevh, prevr = memo[mem]
+        let currh = Array.max crest
         let currr = rockIndex
-        printfn "%A this is found at index %i the tower is %i the previous was %A" mem rockIndex currh memo[mem]
 
-        let repeted, excidingRocks = Math.DivRem(1_000_000_000_000L - int64 prevr, int64 currr - int64 prevr)
-        printfn "%i %i" repeted excidingRocks
+        let repeted, excidingRocks =
+            Math.DivRem(1_000_000_000_000L - int64 prevr, int64 currr - int64 prevr)
 
-        let excideingHeight, _ = memo.Values |> Seq.find (fun (_, r') -> r' = prevr + excidingRocks)
-        repeted * (int64 currh - int64 prevh) + int64 excideingHeight + 1L
+        let excideingHeight, _ =
+            memo.Values |> Seq.find (fun (_, r') -> r' = prevr + excidingRocks)
 
+        repeted * (int64 currh - int64 prevh) + int64 excideingHeight
