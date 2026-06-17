@@ -7,6 +7,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Include="18_BoilingBoulders.fs" />
 		<Compile Include="17_PyroclasticFlow.fs" />
 		<None Include="16_ProboscideaVolcanium.fs" />
 		<Compile Include="15_BeconExclusionZone.fs" />
