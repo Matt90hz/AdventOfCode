@@ -92,7 +92,15 @@ let private qualityLevel (minutes: int) (blueprint: Blueprint) =
             
     geodeCollected
 
-let private maximumQualityLevel blueprint =
+let private maximumQualityLevel minutes blueprint =
+        let geodeRobotOreCost, max_obsReq = blueprint.GeodeRobotCost 
+        let obsidianRobotOreCost, max_clayReq = blueprint.ObsidianRobotCost 
+
+        let max_oreReq = 
+            blueprint.OreRobotCost 
+            |> max blueprint.ClayRobotCost
+            |> max geodeRobotOreCost
+            |> max obsidianRobotOreCost
         
         let rec nextMinute (ore, clay, obs, geo, oreRobots, clayRobots, obsRobots, geoRobots) =
             let oreCollected = ore + oreRobots * 1<ore>
@@ -101,20 +109,29 @@ let private maximumQualityLevel blueprint =
             let geoCollected = geo + geoRobots * 1<geode>
             
             let tryBuildOreRobot = 
-                match blueprint with
-                | { OreRobotCost = cost } when ore >= cost -> 
-                    Some (oreCollected - cost, clayCollected, obsCollected, geoCollected, oreRobots + 1, clayRobots, obsRobots, geoRobots)
-                | _ -> None
+                if oreRobots >= int max_oreReq then
+                    None
+                else
+                    match blueprint with
+                    | { OreRobotCost = cost } when ore >= cost -> 
+                        Some (oreCollected - cost, clayCollected, obsCollected, geoCollected, oreRobots + 1, clayRobots, obsRobots, geoRobots)
+                    | _ -> None
 
-            let tryBuildClayRobot = 
-                match blueprint with
-                | { ClayRobotCost = cost } when ore >= cost -> Some (oreCollected - cost, clayCollected, obsCollected, geoCollected, oreRobots, clayRobots + 1, obsRobots, geoRobots)
-                | _ -> None
+            let tryBuildClayRobot =
+                if  clayRobots >= int max_clayReq then
+                    None
+                else
+                    match blueprint with
+                    | { ClayRobotCost = cost } when ore >= cost -> Some (oreCollected - cost, clayCollected, obsCollected, geoCollected, oreRobots, clayRobots + 1, obsRobots, geoRobots)
+                    | _ -> None
 
             let tryBuildObsidianRobot = 
-                match blueprint with
-                | { ObsidianRobotCost = oreCost, clayCost } when ore >= oreCost && clay >= clayCost -> Some (oreCollected - oreCost, clayCollected - clayCost, obsCollected, geoCollected, oreRobots, clayRobots, obsRobots + 1, geoRobots)
-                | _ -> None
+                if  obsRobots >= int max_obsReq then
+                    None
+                else
+                    match blueprint with
+                    | { ObsidianRobotCost = oreCost, clayCost } when ore >= oreCost && clay >= clayCost -> Some (oreCollected - oreCost, clayCollected - clayCost, obsCollected, geoCollected, oreRobots, clayRobots, obsRobots + 1, geoRobots)
+                    | _ -> None
 
             let tryBuildGeodeRobot = 
                 match blueprint with
@@ -130,30 +147,40 @@ let private maximumQualityLevel blueprint =
             ]
             |> List.collect Option.toList
             |> List.append [oreCollected, clayCollected, obsCollected, geoCollected, oreRobots, clayRobots, obsRobots, geoRobots]
-
         
-        seq {1..24}
+        seq { 1..minutes }
         |> Seq.fold 
-            //(fun state minute -> state |> List.collect nextMinute |> List.distinct)
             (fun state minute -> 
                 let next =
                     state 
                     |> List.collect nextMinute
                     |> List.distinct
                     
-                let isGeodeRobotBuild = next |> List.exists (fun (_,_,_,_,_,_,_,x) -> x <> 0)
                 printfn "%i - %i" minute (next |> List.length)
-                next
-                |> List.filter (fun  (_,_,_,_,_,_,_,x) -> not isGeodeRobotBuild || x <> 0))
+
+                let max_geodeRobots = next |> List.map (fun (_,_,_,_,_,_,_,x) -> x) |> List.max
+
+                if max_geodeRobots > 0 then
+                    next |> List.filter (fun  (_,_,_,_,_,_,_,x) -> x > max_geodeRobots - 2)
+                else
+                    next)
             [0<ore>, 0<clay>, 0<obsidian>, 0<geode>, 1, 0, 0, 0]
         |> Seq.map (fun (_,_,_,x,_,_,_,_) -> x) 
-        |> Seq.max
-
-            
+        |> Seq.max    
 
 let sumOfQualityLeves input = // 33 978
     input
     |> parseBlueprints
-    |> Seq.map (maximumQualityLevel)
-    |> Seq.mapi (fun i x -> printfn "!! %i - %i !!" (i + 1) x; (i + 1) * x)
+    |> Seq.map (maximumQualityLevel 24)
+    |> Seq.mapi (fun i x -> 
+        printfn "!! %i - %i !!" (i + 1) x
+        (i + 1) * x)
     |> Seq.sum
+
+let productOfGeodeOpened input = // 3472 15939
+    input
+    |> parseBlueprints
+    |> Seq.takeWhile (fun { Id = id } -> id <= 3)
+    |> Seq.map (maximumQualityLevel 32 >> int)
+    |> Seq.mapi (fun i x -> printfn "!! %i - %i !!" (i + 1) x; x)
+    |> Seq.reduce (*)
