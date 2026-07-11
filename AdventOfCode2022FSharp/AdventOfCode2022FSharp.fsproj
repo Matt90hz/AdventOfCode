@@ -7,6 +7,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<Compile Include="20_GrovePositioningSystem.fs" />
 		<Compile Include="19_NotEnoughMinerals.fs" />
 		<Compile Include="18_BoilingBoulders.fs" />
 		<Compile Include="17_PyroclasticFlow.fs" />
