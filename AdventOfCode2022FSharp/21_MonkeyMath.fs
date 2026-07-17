@@ -64,12 +64,14 @@ let humnYellNumber input = // 301 3587647562851
     let f = yelledByHumn m mj
     let f' = yelledByHumn m' mj
 
+    let isCovariant = f 0L < f' 10L
+
     //printfn "%s" m
     //printfn "%s" m'
 
     let mutable continueLooping = true
     let mutable i = 0L
-    let mutable j = 411761267864293915L // arbitrary
+    let mutable j = 411761267864293915L // arbitrary to avoid overflow
 
     while continueLooping do
         let x = (i + j) / 2L
@@ -80,10 +82,16 @@ let humnYellNumber input = // 301 3587647562851
 
         if a = b then
             continueLooping <- false
-        elif a < b then
-            j <- x
+        elif isCovariant then
+            if a < b then
+                i <- x
+            else
+                j <- x
         else
-            i <- x
+            if a < b then
+                j <- x
+            else
+                i <- x
 
     (i + j) / 2L
 
