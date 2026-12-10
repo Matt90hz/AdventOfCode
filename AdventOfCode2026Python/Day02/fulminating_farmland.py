@@ -21,7 +21,6 @@ program = list(program)
 
 while program:
     instruction_index = distance % 6
-    instruction = waypoints_pattern[instruction_index]
 
     for i in reversed(range(7)):
         instruction = waypoints_pattern[(instruction_index + i) % 6]
