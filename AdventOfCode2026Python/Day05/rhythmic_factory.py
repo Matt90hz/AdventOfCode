@@ -2,28 +2,27 @@ import time
 from itertools import product
 from functools import cache
 
-a = "'"
-
 input_path = r"D:\VisualStudio\AdventOfCode\AdventOfCode2026Python\Day05\input.test.txt"
 input_path = r"D:\VisualStudio\AdventOfCode\AdventOfCode2026Python\Day05\input.txt"
 
 # part 1
 
 buttons = open(input_path).read().split()
+buttons = list(map(lambda x: x.strip("[]"), buttons))
 
 
 def press(button: str, value: int = 0):
-    match (button.strip("[]")):
-        case b if b.isdigit():
-            return eval(f"{value} * 10 + {b}")
-        case b if b.startswith(("*", "/")):
-            return int(eval(f"{value}{b}"))
-        case b if "->" in b:
-            return int(str(value).replace(b[0], b[-1]))
+    match (button):
         case "oct":
             return int(oct(value)[2:])
         case "bksp":
             return int(value / 10)
+        case b if b.startswith(("*", "/")):
+            return int(eval(f"{value}{b}"))
+        case b if b.isdigit():
+            return eval(f"{value} * 10 + {b}")
+        case b if "->" in b:
+            return int(str(value).replace(b[0], b[-1]))
 
 
 times = []
@@ -47,9 +46,7 @@ print(sum(set(times)))
 
 # part 2
 
-repeat = 0
 times = set()
-stop = False
 
 
 @cache
